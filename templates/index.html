@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sentiment Analysis Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f0f1e; color: #e0e0e0; min-height: 100vh; }
+
+  .header {
+    background: linear-gradient(135deg, #1a1a2e, #16213e);
+    padding: 2rem; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .header h1 { font-size: 1.8rem; color: #fff; margin-bottom: 0.5rem; }
+  .header p { color: #8892b0; font-size: 0.95rem; }
+
+  .container { max-width: 1100px; margin: 0 auto; padding: 2rem 1rem; }
+
+  .input-section {
+    background: rgba(26,26,46,0.6); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
+    padding: 1.5rem; margin-bottom: 2rem;
+  }
+  .input-section label { display: block; margin-bottom: 0.5rem; font-weight: 600; color: #ccd6f6; }
+  .input-section textarea {
+    width: 100%; min-height: 180px; padding: 1rem;
+    background: #0a0a1a; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
+    color: #e0e0e0; font-family: monospace; font-size: 0.9rem; resize: vertical;
+    transition: border-color 0.2s;
+  }
+  .input-section textarea:focus { outline: none; border-color: #64ffda; }
+
+  .btn-row { display: flex; gap: 1rem; margin-top: 1rem; flex-wrap: wrap; }
+
+  .btn {
+    padding: 0.75rem 1.5rem; border: none; border-radius: 8px;
+    font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: all 0.2s;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #64ffda, #4fd1c5); color: #0a0a1a;
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 4px 20px rgba(100,255,218,0.3); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .btn-sample {
+    background: rgba(255,255,255,0.05); color: #ccd6f6; border: 1px solid rgba(255,255,255,0.1);
+  }
+  .btn-sample:hover { background: rgba(255,255,255,0.1); }
+
+  .btn-export {
+    background: rgba(100,255,218,0.1); color: #64ffda; border: 1px solid #64ffda;
+    display: none;
+  }
+  .btn-export:hover { background: rgba(100,255,218,0.2); }
+
+  .loading {
+    text-align: center; padding: 2rem; color: #8892b0; display: none;
+  }
+  .loading.show { display: block; }
+  .loading .spinner {
+    display: inline-block; width: 40px; height: 40px;
+    border: 3px solid rgba(100,255,218,0.2); border-top-color: #64ffda;
+    border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 1rem;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .results { display: none; }
+  .results.show { display: block; }
+
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 2rem;
+  }
+  .stat-card {
+    background: rgba(26,26,46,0.6); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px; padding: 1.25rem; text-align: center;
+  }
+  .stat-card .number { font-size: 2rem; font-weight: 800; }
+  .stat-card .label { font-size: 0.8rem; color: #8892b0; margin-top: 0.25rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  .stat-positive .number { color: #4ade80; }
+  .stat-neutral .number { color: #fbbf24; }
+  .stat-negative .number { color: #f87171; }
+  .stat-total .number { color: #64ffda; }
+
+  .charts-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem;
+  }
+  .chart-card {
+    background: rgba(26,26,46,0.6); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px; padding: 1.5rem;
+  }
+  .chart-card h3 { margin-bottom: 1rem; font-size: 1rem; color: #ccd6f6; }
+  .chart-wrapper { position: relative; height: 250px; }
+
+  .phrase-cloud {
+    background: rgba(26,26,46,0.6); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px; padding: 1.5rem; margin-bottom: 2rem;
+  }
+  .phrase-cloud h3 { margin-bottom: 1rem; font-size: 1rem; color: #ccd6f6; }
+  .phrase-tags { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .phrase-tag {
+    padding: 0.4rem 0.9rem; border-radius: 20px; font-size: 0.85rem;
+    background: rgba(100,255,218,0.08); border: 1px solid rgba(100,255,218,0.15);
+    color: #ccd6f6;
+  }
+  .phrase-tag .count { color: #64ffda; font-weight: 700; margin-left: 0.3rem; }
+
+  .table-section {
+    background: rgba(26,26,46,0.6); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px; padding: 1.5rem; margin-bottom: 2rem; overflow-x: auto;
+  }
+  .table-section h3 { margin-bottom: 1rem; font-size: 1rem; color: #ccd6f6; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; padding: 0.75rem; border-bottom: 2px solid rgba(255,255,255,0.1); font-size: 0.8rem; color: #8892b0; text-transform: uppercase; letter-spacing: 0.05em; }
+  td { padding: 0.75rem; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.9rem; }
+  tr:hover { background: rgba(255,255,255,0.02); }
+
+  .badge {
+    display: inline-block; padding: 0.25rem 0.75rem; border-radius: 20px;
+    font-size: 0.75rem; font-weight: 600; text-transform: capitalize;
+  }
+  .badge-positive { background: rgba(74,222,128,0.15); color: #4ade80; }
+  .badge-neutral { background: rgba(251,191,36,0.15); color: #fbbf24; }
+  .badge-negative { background: rgba(248,113,113,0.15); color: #f87171; }
+
+  .confidence-bar {
+    display: inline-block; width: 60px; height: 8px; background: rgba(255,255,255,0.1);
+    border-radius: 4px; overflow: hidden; vertical-align: middle;
+  }
+  .confidence-fill { height: 100%; border-radius: 4px; }
+
+  .error-msg {
+    background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3);
+    color: #f87171; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; display: none;
+  }
+  .error-msg.show { display: block; }
+
+  .footer { text-align: center; padding: 2rem; color: #555; font-size: 0.8rem; }
+  .footer a { color: #64ffda; text-decoration: none; }
+
+  @media (max-width: 768px) {
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .charts-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Sentiment Analysis Dashboard</h1>
+  <p>Paste reviews, feedback, or social media posts to analyze sentiment with AI</p>
+</div>
+
+<div class="container">
+  <div class="error-msg" id="error"></div>
+
+  <div class="input-section">
+    <label for="text-input">Paste your text (one entry per line)</label>
+    <textarea id="text-input" placeholder="The product quality is excellent and shipping was fast!&#10;Terrible customer service, they ignored my emails.&#10;The item works as described, nothing special though.&#10;..."></textarea>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="analyze-btn" onclick="analyze()">Analyze Sentiment</button>
+      <button class="btn btn-sample" onclick="loadSample()">Load Sample Data</button>
+      <button class="btn btn-export" id="export-btn" onclick="exportCSV()">Export as CSV</button>
+    </div>
+  </div>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p>Analyzing sentiment with AI...</p>
+  </div>
+
+  <div class="results" id="results">
+    <div class="stats-grid">
+      <div class="stat-card stat-total"><div class="number" id="stat-total">0</div><div class="label">Total Entries</div></div>
+      <div class="stat-card stat-positive"><div class="number" id="stat-positive">0%</div><div class="label">Positive</div></div>
+      <div class="stat-card stat-neutral"><div class="number" id="stat-neutral">0%</div><div class="label">Neutral</div></div>
+      <div class="stat-card stat-negative"><div class="number" id="stat-negative">0%</div><div class="label">Negative</div></div>
+    </div>
+
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3>Sentiment Breakdown</h3>
+        <div class="chart-wrapper"><canvas id="pie-chart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Confidence Distribution</h3>
+        <div class="chart-wrapper"><canvas id="bar-chart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="phrase-cloud">
+      <h3>Top Sentiment-Driving Phrases</h3>
+      <div class="phrase-tags" id="phrase-tags"></div>
+    </div>
+
+    <div class="table-section">
+      <h3>Detailed Results</h3>
+      <table>
+        <thead>
+          <tr><th>#</th><th>Text</th><th>Sentiment</th><th>Confidence</th><th>Key Phrases</th></tr>
+        </thead>
+        <tbody id="results-table"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  Powered by deepseek-v4-flash on Ollama Cloud &middot; <a href="https://piolo.betamaxgroup.tech">Piolo Avenido</a>
+</div>
+
+<script>
+let pieChart = null, barChart = null;
+let lastResults = null;
+
+const SENTIMENT_COLORS = {
+  positive: '#4ade80', neutral: '#fbbf24', negative: '#f87171'
+};
+
+async function analyze() {
+  const text = document.getElementById('text-input').value.trim();
+  const errEl = document.getElementById('error');
+  const loadingEl = document.getElementById('loading');
+  const resultsEl = document.getElementById('results');
+  const btn = document.getElementById('analyze-btn');
+  const exportBtn = document.getElementById('export-btn');
+
+  errEl.classList.remove('show');
+  if (!text) { errEl.textContent = 'Please paste some text to analyze.'; errEl.classList.add('show'); return; }
+
+  btn.disabled = true;
+  loadingEl.classList.add('show');
+  resultsEl.classList.remove('show');
+  exportBtn.style.display = 'none';
+
+  try {
+    const formData = new FormData();
+    formData.append('text', text);
+
+    const resp = await fetch('/analyze', { method: 'POST', body: formData });
+    const data = await resp.json();
+
+    if (!resp.ok) throw new Error(data.detail || 'Analysis failed');
+
+    lastResults = data;
+    renderResults(data);
+    loadingEl.classList.remove('show');
+    resultsEl.classList.add('show');
+    exportBtn.style.display = 'inline-block';
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.classList.add('show');
+    loadingEl.classList.remove('show');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderResults(data) {
+  document.getElementById('stat-total').textContent = data.total;
+  document.getElementById('stat-positive').textContent = data.positive_pct + '%';
+  document.getElementById('stat-neutral').textContent = data.neutral_pct + '%';
+  document.getElementById('stat-negative').textContent = data.negative_pct + '%';
+
+  // Pie chart
+  if (pieChart) pieChart.destroy();
+  pieChart = new Chart(document.getElementById('pie-chart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Positive', 'Neutral', 'Negative'],
+      datasets: [{
+        data: [data.positive, data.neutral, data.negative],
+        backgroundColor: [SENTIMENT_COLORS.positive, SENTIMENT_COLORS.neutral, SENTIMENT_COLORS.negative],
+        borderWidth: 0,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { color: '#ccd6f6' } } }
+    }
+  });
+
+  // Bar chart - confidence distribution by sentiment
+  const buckets = { positive: [0,0,0], neutral: [0,0,0], negative: [0,0,0] };
+  data.results.forEach(r => {
+    const c = r.confidence;
+    const bucket = c < 50 ? 0 : c < 80 ? 1 : 2;
+    buckets[r.sentiment][bucket] += 1;
+  });
+
+  if (barChart) barChart.destroy();
+  barChart = new Chart(document.getElementById('bar-chart'), {
+    type: 'bar',
+    data: {
+      labels: ['Low (<50%)', 'Medium (50-80%)', 'High (>80%)'],
+      datasets: [
+        { label: 'Positive', data: buckets.positive, backgroundColor: SENTIMENT_COLORS.positive },
+        { label: 'Neutral', data: buckets.neutral, backgroundColor: SENTIMENT_COLORS.neutral },
+        { label: 'Negative', data: buckets.negative, backgroundColor: SENTIMENT_COLORS.negative },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#ccd6f6' } } },
+      scales: { x: { ticks: { color: '#8892b0' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                y: { ticks: { color: '#8892b0' }, grid: { color: 'rgba(255,255,255,0.05)' }, beginAtZero: true } }
+    }
+  });
+
+  // Phrase cloud
+  const phraseContainer = document.getElementById('phrase-tags');
+  phraseContainer.innerHTML = '';
+  if (data.top_phrases.length === 0) {
+    phraseContainer.innerHTML = '<span style="color:#555">No key phrases extracted</span>';
+  } else {
+    const maxCount = data.top_phrases[0].count;
+    data.top_phrases.forEach(p => {
+      const tag = document.createElement('span');
+      tag.className = 'phrase-tag';
+      tag.style.fontSize = (0.75 + (p.count / maxCount) * 0.5) + 'rem';
+      tag.innerHTML = `${p.phrase} <span class="count">${p.count}</span>`;
+      phraseContainer.appendChild(tag);
+    });
+  }
+
+  // Table
+  const tbody = document.getElementById('results-table');
+  tbody.innerHTML = '';
+  data.results.forEach((r, i) => {
+    const row = tbody.insertRow();
+    const color = SENTIMENT_COLORS[r.sentiment];
+    row.innerHTML = `
+      <td style="color:#555">${i + 1}</td>
+      <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis">${r.text.length > 100 ? r.text.substring(0,100) + '...' : r.text}</td>
+      <td><span class="badge badge-${r.sentiment}">${r.sentiment}</span></td>
+      <td>
+        <div class="confidence-bar"><div class="confidence-fill" style="width:${r.confidence}%;background:${color}"></div></div>
+        <span style="margin-left:0.5rem;font-size:0.85rem">${r.confidence}%</span>
+      </td>
+      <td style="font-size:0.85rem;color:#8892b0">${r.key_phrases.join(', ') || '-'}</td>
+    `;
+  });
+}
+
+function loadSample() {
+  document.getElementById('text-input').value = `The food was amazing and the staff was so friendly!
+Terrible service, waited over an hour for our food.
+Great quality product, exactly as described. Highly recommend.
+The packaging was damaged but the item itself was fine.
+Worst experience ever, would never buy from this company again.
+Pretty good overall, nothing to complain about.
+Love this app, it saves me so much time every day!
+Customer support was useless, they couldn't solve my problem.
+The delivery was fast and the product works great!
+Decent product for the price, but nothing special.
+I am extremely satisfied with my purchase, exceeded my expectations!
+The website keeps crashing, very frustrating experience.
+Friendly staff and clean environment, will definitely come back.
+Average experience, neither good nor bad.
+This is the best purchase I have made this year!`;
+}
+
+function exportCSV() {
+  if (!lastResults) return;
+  const csvContent = lastResults.results.map(r => {
+    const text = `"${r.text.replace(/"/g, '""')}"`;
+    const phrases = `"${r.key_phrases.join('; ').replace(/"/g, '""')}"`;
+    return `${text},${r.sentiment},${r.confidence},phrases`;
+  }).join('\n');
+  const header = 'Text,Sentiment,Confidence,Key Phrases\n';
+  const blob = new Blob([header + csvContent], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'sentiment_analysis.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
