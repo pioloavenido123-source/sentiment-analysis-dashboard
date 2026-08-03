@@ -18,6 +18,15 @@
 
   .container { max-width: 1100px; margin: 0 auto; padding: 2rem 1rem; }
 
+  .tabs { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; }
+  .tab {
+    padding: 0.6rem 1.2rem; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px 8px 0 0;
+    background: rgba(26,26,46,0.4); color: #8892b0; cursor: pointer; font-size: 0.9rem; font-weight: 600;
+    transition: all 0.2s;
+  }
+  .tab.active { background: rgba(100,255,218,0.1); color: #64ffda; border-color: rgba(100,255,218,0.3); }
+  .tab:hover { color: #ccd6f6; }
+
   .input-section {
     background: rgba(26,26,46,0.6); backdrop-filter: blur(10px);
     border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
@@ -31,6 +40,9 @@
     transition: border-color 0.2s;
   }
   .input-section textarea:focus { outline: none; border-color: #64ffda; }
+  .input-section .hint { font-size: 0.8rem; color: #555; margin-top: 0.3rem; }
+
+  .date-input { min-height: 80px !important; }
 
   .btn-row { display: flex; gap: 1rem; margin-top: 1rem; flex-wrap: wrap; }
 
@@ -54,6 +66,19 @@
     display: none;
   }
   .btn-export:hover { background: rgba(100,255,218,0.2); }
+
+  /* Progress bar */
+  .progress-container { display: none; margin-top: 1rem; }
+  .progress-container.show { display: block; }
+  .progress-bar-outer {
+    width: 100%; height: 24px; background: rgba(255,255,255,0.05); border-radius: 12px;
+    overflow: hidden; border: 1px solid rgba(255,255,255,0.08);
+  }
+  .progress-bar-inner {
+    height: 100%; border-radius: 12px; transition: width 0.5s ease;
+    background: linear-gradient(90deg, #64ffda, #4fd1c5); width: 0%;
+  }
+  .progress-text { text-align: center; margin-top: 0.5rem; font-size: 0.85rem; color: #8892b0; }
 
   .loading {
     text-align: center; padding: 2rem; color: #8892b0; display: none;
@@ -136,6 +161,30 @@
   }
   .error-msg.show { display: block; }
 
+  /* History */
+  .history-section {
+    background: rgba(26,26,46,0.6); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px; padding: 1.5rem; margin-bottom: 2rem; display: none;
+  }
+  .history-section.show { display: block; }
+  .history-section h3 { margin-bottom: 1rem; font-size: 1rem; color: #ccd6f6; }
+  .history-list { display: flex; flex-direction: column; gap: 0.5rem; }
+  .history-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0.75rem 1rem; background: rgba(255,255,255,0.03); border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.05); cursor: pointer; transition: all 0.2s;
+  }
+  .history-item:hover { background: rgba(100,255,218,0.05); border-color: rgba(100,255,218,0.15); }
+  .history-item .info { font-size: 0.85rem; color: #ccd6f6; }
+  .history-item .stats { font-size: 0.8rem; color: #8892b0; }
+  .history-item .delete-btn {
+    background: rgba(248,113,113,0.15); color: #f87171; border: none;
+    padding: 0.3rem 0.6rem; border-radius: 6px; cursor: pointer; font-size: 0.75rem;
+    margin-left: 0.5rem;
+  }
+  .history-item .delete-btn:hover { background: rgba(248,113,113,0.25); }
+  .history-empty { color: #555; font-size: 0.9rem; text-align: center; padding: 1rem; }
+
   .footer { text-align: center; padding: 2rem; color: #555; font-size: 0.8rem; }
   .footer a { color: #64ffda; text-decoration: none; }
 
@@ -153,55 +202,92 @@
 </div>
 
 <div class="container">
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" id="tab-analyze" onclick="switchTab('analyze')">Analyze</div>
+    <div class="tab" id="tab-history" onclick="switchTab('history')">History</div>
+  </div>
+
   <div class="error-msg" id="error"></div>
 
-  <div class="input-section">
-    <label for="text-input">Paste your text (one entry per line)</label>
-    <textarea id="text-input" placeholder="The product quality is excellent and shipping was fast!&#10;Terrible customer service, they ignored my emails.&#10;The item works as described, nothing special though.&#10;..."></textarea>
-    <div class="btn-row">
-      <button class="btn btn-primary" id="analyze-btn" onclick="analyze()">Analyze Sentiment</button>
-      <button class="btn btn-sample" onclick="loadSample()">Load Sample Data</button>
-      <button class="btn btn-export" id="export-btn" onclick="exportCSV()">Export as CSV</button>
-    </div>
-  </div>
+  <!-- Analyze Tab -->
+  <div id="analyze-tab">
+    <div class="input-section">
+      <label for="text-input">Paste your text (one entry per line)</label>
+      <textarea id="text-input" placeholder="The product quality is excellent and shipping was fast!&#10;Terrible customer service, they ignored my emails.&#10;The item works as described, nothing special though.&#10;..."></textarea>
+      <div class="hint">Tip: Each line is analyzed as a separate entry. Max 500 entries.</div>
 
-  <div class="loading" id="loading">
-    <div class="spinner"></div>
-    <p>Analyzing sentiment with AI...</p>
-  </div>
+      <label for="date-input" style="margin-top: 1rem">Optional: Dates (one per line, same order as text)</label>
+      <textarea id="date-input" class="date-input" placeholder="2024-01-15&#10;2024-01-16&#10;2024-01-17&#10;..."></textarea>
+      <div class="hint">Add dates to see sentiment trends over time. Format: YYYY-MM-DD or any date string.</div>
 
-  <div class="results" id="results">
-    <div class="stats-grid">
-      <div class="stat-card stat-total"><div class="number" id="stat-total">0</div><div class="label">Total Entries</div></div>
-      <div class="stat-card stat-positive"><div class="number" id="stat-positive">0%</div><div class="label">Positive</div></div>
-      <div class="stat-card stat-neutral"><div class="number" id="stat-neutral">0%</div><div class="label">Neutral</div></div>
-      <div class="stat-card stat-negative"><div class="number" id="stat-negative">0%</div><div class="label">Negative</div></div>
-    </div>
-
-    <div class="charts-grid">
-      <div class="chart-card">
-        <h3>Sentiment Breakdown</h3>
-        <div class="chart-wrapper"><canvas id="pie-chart"></canvas></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="analyze-btn" onclick="analyze()">Analyze Sentiment</button>
+        <button class="btn btn-sample" onclick="loadSample()">Load Sample Data</button>
+        <button class="btn btn-export" id="export-btn" onclick="exportCSV()">Export as CSV</button>
       </div>
-      <div class="chart-card">
-        <h3>Confidence Distribution</h3>
-        <div class="chart-wrapper"><canvas id="bar-chart"></canvas></div>
+
+      <!-- Progress bar for large batches -->
+      <div class="progress-container" id="progress-container">
+        <div class="progress-bar-outer">
+          <div class="progress-bar-inner" id="progress-bar"></div>
+        </div>
+        <div class="progress-text" id="progress-text">Preparing...</div>
       </div>
     </div>
 
-    <div class="phrase-cloud">
-      <h3>Top Sentiment-Driving Phrases</h3>
-      <div class="phrase-tags" id="phrase-tags"></div>
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <p>Analyzing sentiment with AI...</p>
     </div>
 
-    <div class="table-section">
-      <h3>Detailed Results</h3>
-      <table>
-        <thead>
-          <tr><th>#</th><th>Text</th><th>Sentiment</th><th>Confidence</th><th>Key Phrases</th></tr>
-        </thead>
-        <tbody id="results-table"></tbody>
-      </table>
+    <div class="results" id="results">
+      <div class="stats-grid">
+        <div class="stat-card stat-total"><div class="number" id="stat-total">0</div><div class="label">Total Entries</div></div>
+        <div class="stat-card stat-positive"><div class="number" id="stat-positive">0%</div><div class="label">Positive</div></div>
+        <div class="stat-card stat-neutral"><div class="number" id="stat-neutral">0%</div><div class="label">Neutral</div></div>
+        <div class="stat-card stat-negative"><div class="number" id="stat-negative">0%</div><div class="label">Negative</div></div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3>Sentiment Breakdown</h3>
+          <div class="chart-wrapper"><canvas id="pie-chart"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <h3>Confidence Distribution</h3>
+          <div class="chart-wrapper"><canvas id="bar-chart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Sentiment over time chart (only shown if dates provided) -->
+      <div class="chart-card" id="time-chart-card" style="display:none; margin-bottom: 2rem;">
+        <h3>Sentiment Over Time</h3>
+        <div class="chart-wrapper" style="height: 300px;"><canvas id="time-chart"></canvas></div>
+      </div>
+
+      <div class="phrase-cloud">
+        <h3>Top Sentiment-Driving Phrases</h3>
+        <div class="phrase-tags" id="phrase-tags"></div>
+      </div>
+
+      <div class="table-section">
+        <h3>Detailed Results</h3>
+        <table>
+          <thead>
+            <tr><th>#</th><th>Text</th><th>Sentiment</th><th>Confidence</th><th>Key Phrases</th><th id="date-header" style="display:none">Date</th></tr>
+          </thead>
+          <tbody id="results-table"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Tab -->
+  <div id="history-tab" style="display:none;">
+    <div class="history-section show">
+      <h3>Past Analyses</h3>
+      <div class="history-list" id="history-list"></div>
     </div>
   </div>
 </div>
@@ -211,15 +297,59 @@
 </div>
 
 <script>
-let pieChart = null, barChart = null;
+let pieChart = null, barChart = null, timeChart = null;
 let lastResults = null;
 
 const SENTIMENT_COLORS = {
   positive: '#4ade80', neutral: '#fbbf24', negative: '#f87171'
 };
 
+// --- Tab switching ---
+function switchTab(tab) {
+  document.getElementById('tab-analyze').classList.toggle('active', tab === 'analyze');
+  document.getElementById('tab-history').classList.toggle('active', tab === 'history');
+  document.getElementById('analyze-tab').style.display = tab === 'analyze' ? 'block' : 'none';
+  document.getElementById('history-tab').style.display = tab === 'history' ? 'block' : 'none';
+  if (tab === 'history') renderHistory();
+}
+
+// --- Progress bar ---
+function showProgress(entries) {
+  const container = document.getElementById('progress-container');
+  const bar = document.getElementById('progress-bar');
+  const text = document.getElementById('progress-text');
+
+  container.classList.add('show');
+  bar.style.width = '0%';
+  text.textContent = `Processing ${entries} entries...`;
+
+  // Simulate progress stages
+  let pct = 0;
+  const interval = setInterval(() => {
+    pct = Math.min(pct + Math.random() * 15, 90);
+    bar.style.width = pct + '%';
+    if (pct < 30) text.textContent = 'Sending to AI...';
+    else if (pct < 60) text.textContent = 'Analyzing sentiment...';
+    else if (pct < 85) text.textContent = 'Processing results...';
+    else text.textContent = 'Almost done...';
+  }, 500);
+
+  return interval;
+}
+
+function completeProgress(interval) {
+  clearInterval(interval);
+  document.getElementById('progress-bar').style.width = '100%';
+  document.getElementById('progress-text').textContent = 'Done!';
+  setTimeout(() => {
+    document.getElementById('progress-container').classList.remove('show');
+  }, 1000);
+}
+
+// --- Analyze ---
 async function analyze() {
   const text = document.getElementById('text-input').value.trim();
+  const dates = document.getElementById('date-input').value.trim();
   const errEl = document.getElementById('error');
   const loadingEl = document.getElementById('loading');
   const resultsEl = document.getElementById('results');
@@ -229,14 +359,22 @@ async function analyze() {
   errEl.classList.remove('show');
   if (!text) { errEl.textContent = 'Please paste some text to analyze.'; errEl.classList.add('show'); return; }
 
+  const entries = text.split('\n').filter(l => l.trim());
   btn.disabled = true;
   loadingEl.classList.add('show');
   resultsEl.classList.remove('show');
   exportBtn.style.display = 'none';
 
+  // Show progress bar for batches > 10
+  let progressInterval = null;
+  if (entries.length > 10) {
+    progressInterval = showProgress(entries.length);
+  }
+
   try {
     const formData = new FormData();
     formData.append('text', text);
+    if (dates) formData.append('dates', dates);
 
     const resp = await fetch('/analyze', { method: 'POST', body: formData });
     const data = await resp.json();
@@ -245,13 +383,19 @@ async function analyze() {
 
     lastResults = data;
     renderResults(data);
+    saveToHistory(data);
     loadingEl.classList.remove('show');
     resultsEl.classList.add('show');
     exportBtn.style.display = 'inline-block';
+    if (progressInterval) completeProgress(progressInterval);
   } catch (e) {
     errEl.textContent = e.message;
     errEl.classList.add('show');
     loadingEl.classList.remove('show');
+    if (progressInterval) {
+      clearInterval(progressInterval);
+      document.getElementById('progress-container').classList.remove('show');
+    }
   } finally {
     btn.disabled = false;
   }
@@ -308,6 +452,48 @@ function renderResults(data) {
     }
   });
 
+  // Time chart (sentiment over time)
+  const timeCard = document.getElementById('time-chart-card');
+  const dateHeader = document.getElementById('date-header');
+  if (data.has_dates && data.time_series.length > 1) {
+    timeCard.style.display = 'block';
+    dateHeader.style.display = 'table-cell';
+
+    if (timeChart) timeChart.destroy();
+    timeChart = new Chart(document.getElementById('time-chart'), {
+      type: 'line',
+      data: {
+        labels: data.time_series.map(t => t.date),
+        datasets: [
+          {
+            label: 'Positive %', data: data.time_series.map(t => t.positive_pct),
+            borderColor: SENTIMENT_COLORS.positive, backgroundColor: 'rgba(74,222,128,0.1)',
+            fill: true, tension: 0.3,
+          },
+          {
+            label: 'Neutral %', data: data.time_series.map(t => t.neutral_pct),
+            borderColor: SENTIMENT_COLORS.neutral, backgroundColor: 'rgba(251,191,36,0.1)',
+            fill: true, tension: 0.3,
+          },
+          {
+            label: 'Negative %', data: data.time_series.map(t => t.negative_pct),
+            borderColor: SENTIMENT_COLORS.negative, backgroundColor: 'rgba(248,113,113,0.1)',
+            fill: true, tension: 0.3,
+          },
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#ccd6f6' } } },
+        scales: { x: { ticks: { color: '#8892b0' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                  y: { ticks: { color: '#8892b0' }, grid: { color: 'rgba(255,255,255,0.05)' }, beginAtZero: true, max: 100 } }
+      }
+    });
+  } else {
+    timeCard.style.display = 'none';
+    dateHeader.style.display = 'none';
+  }
+
   // Phrase cloud
   const phraseContainer = document.getElementById('phrase-tags');
   phraseContainer.innerHTML = '';
@@ -330,6 +516,7 @@ function renderResults(data) {
   data.results.forEach((r, i) => {
     const row = tbody.insertRow();
     const color = SENTIMENT_COLORS[r.sentiment];
+    const dateCell = data.has_dates ? `<td style="font-size:0.85rem;color:#8892b0">${r.date || '-'}</td>` : '';
     row.innerHTML = `
       <td style="color:#555">${i + 1}</td>
       <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis">${r.text.length > 100 ? r.text.substring(0,100) + '...' : r.text}</td>
@@ -339,6 +526,7 @@ function renderResults(data) {
         <span style="margin-left:0.5rem;font-size:0.85rem">${r.confidence}%</span>
       </td>
       <td style="font-size:0.85rem;color:#8892b0">${r.key_phrases.join(', ') || '-'}</td>
+      ${dateCell}
     `;
   });
 }
@@ -359,6 +547,22 @@ The website keeps crashing, very frustrating experience.
 Friendly staff and clean environment, will definitely come back.
 Average experience, neither good nor bad.
 This is the best purchase I have made this year!`;
+  // Load sample dates too
+  document.getElementById('date-input').value = `2024-01-15
+2024-01-15
+2024-01-16
+2024-01-16
+2024-01-17
+2024-01-17
+2024-01-18
+2024-01-18
+2024-01-19
+2024-01-19
+2024-01-20
+2024-01-20
+2024-01-21
+2024-01-21
+2024-01-22`;
 }
 
 function exportCSV() {
@@ -366,14 +570,99 @@ function exportCSV() {
   const csvContent = lastResults.results.map(r => {
     const text = `"${r.text.replace(/"/g, '""')}"`;
     const phrases = `"${r.key_phrases.join('; ').replace(/"/g, '""')}"`;
-    return `${text},${r.sentiment},${r.confidence},phrases`;
+    const date = r.date || '';
+    return `${text},${r.sentiment},${r.confidence},${phrases},${date}`;
   }).join('\n');
-  const header = 'Text,Sentiment,Confidence,Key Phrases\n';
+  const header = 'Text,Sentiment,Confidence,Key Phrases,Date\n';
   const blob = new Blob([header + csvContent], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = 'sentiment_analysis.csv'; a.click();
   URL.revokeObjectURL(url);
+}
+
+// --- History (localStorage) ---
+function saveToHistory(data) {
+  let history = JSON.parse(localStorage.getItem('sentiment_history') || '[]');
+  const entry = {
+    id: Date.now(),
+    timestamp: new Date().toISOString(),
+    total: data.total,
+    positive_pct: data.positive_pct,
+    negative_pct: data.negative_pct,
+    neutral_pct: data.neutral_pct,
+    has_dates: data.has_dates,
+    results: data.results,
+    top_phrases: data.top_phrases,
+    time_series: data.time_series,
+  };
+  history.unshift(entry);
+  // Keep last 20 analyses
+  if (history.length > 20) history = history.slice(0, 20);
+  localStorage.setItem('sentiment_history', JSON.stringify(history));
+}
+
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  const history = JSON.parse(localStorage.getItem('sentiment_history') || '[]');
+
+  if (history.length === 0) {
+    list.innerHTML = '<div class="history-empty">No past analyses yet. Run an analysis to see it here.</div>';
+    return;
+  }
+
+  list.innerHTML = '';
+  history.forEach(h => {
+    const date = new Date(h.timestamp).toLocaleString();
+    const item = document.createElement('div');
+    item.className = 'history-item';
+    item.innerHTML = `
+      <div class="info">
+        ${date} &middot; ${h.total} entries
+        ${h.has_dates ? ' &middot; <span style="color:#64ffda">with dates</span>' : ''}
+      </div>
+      <div style="display:flex;align-items:center;gap:0.5rem">
+        <span class="stats">+${h.positive_pct}% / -${h.negative_pct}%</span>
+        <button class="btn btn-sample" style="padding:0.3rem 0.6rem;font-size:0.8rem" onclick="loadHistory(${h.id})">Load</button>
+        <button class="delete-btn" onclick="deleteHistory(${h.id})">Delete</button>
+      </div>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function loadHistory(id) {
+  const history = JSON.parse(localStorage.getItem('sentiment_history') || '[]');
+  const entry = history.find(h => h.id === id);
+  if (!entry) return;
+
+  // Reconstruct the data structure
+  const data = {
+    total: entry.total,
+    positive_pct: entry.positive_pct,
+    negative_pct: entry.negative_pct,
+    neutral_pct: entry.neutral_pct,
+    positive: entry.results.filter(r => r.sentiment === 'positive').length,
+    negative: entry.results.filter(r => r.sentiment === 'negative').length,
+    neutral: entry.results.filter(r => r.sentiment === 'neutral').length,
+    top_phrases: entry.top_phrases,
+    time_series: entry.time_series,
+    has_dates: entry.has_dates,
+    results: entry.results,
+  };
+
+  lastResults = data;
+  switchTab('analyze');
+  renderResults(data);
+  document.getElementById('results').classList.add('show');
+  document.getElementById('export-btn').style.display = 'inline-block';
+}
+
+function deleteHistory(id) {
+  let history = JSON.parse(localStorage.getItem('sentiment_history') || '[]');
+  history = history.filter(h => h.id !== id);
+  localStorage.setItem('sentiment_history', JSON.stringify(history));
+  renderHistory();
 }
 </script>
 </body>
